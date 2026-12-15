@@ -1,0 +1,4 @@
+Coloque aqui:
+  personagem.fbx  (Mixamo, With Skin)
+  anim/idle.fbx, anim/walk.fbx, anim/run.fbx, anim/aim.fbx  (Mixamo, Without Skin, In Place)
+  pistola.glb  (opcional, veja o README)

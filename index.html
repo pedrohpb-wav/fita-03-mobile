@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Rock+Salt&display=block">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>Fita 03 — Terror Analógico</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    body { font-family: "Courier New", ui-monospace, monospace; color: #e8e8e8; user-select: none; }
+    #app canvas { display: block; width: 100vw; height: 100vh; }
+
+    .hud { position: fixed; pointer-events: none; text-shadow: 0 0 4px rgba(255,255,255,.35), 2px 0 0 rgba(255,0,60,.35), -2px 0 0 rgba(0,180,255,.35); letter-spacing: 2px; }
+    #vhs { top: 24px; left: 32px; font-size: 22px; }
+    #timecode { bottom: 24px; left: 32px; font-size: 20px; }
+    #ammo { bottom: 24px; right: 32px; font-size: 30px; }
+    #ammo.low { color: #ff5a5a; }
+    #toast { top: 110px; right: 32px; font-size: 15px; color: #ff6060; opacity: 0; }
+    #status { bottom: 64px; right: 32px; font-size: 16px; opacity: .8; }
+    #hint { top: 24px; right: 32px; font-size: 13px; text-align: right; opacity: .55; line-height: 1.6; }
+
+    #crosshair { top: 50%; left: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #ddd; border-radius: 50%; opacity: .8; transition: opacity .15s; }
+    #crosshair.aim { opacity: 0; }
+    #hitmarker { top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; opacity: 0;
+      background:
+        linear-gradient(45deg, transparent 45%, #fff 45%, #fff 55%, transparent 55%),
+        linear-gradient(-45deg, transparent 45%, #fff 45%, #fff 55%, transparent 55%); }
+
+    #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(0,0,0,.82); cursor: pointer; gap: 18px; text-align: center; }
+    #overlay h1 { font-size: 40px; letter-spacing: 8px; margin: 0; font-weight: normal; }
+    #overlay p { margin: 0; opacity: .7; line-height: 1.8; font-size: 15px; }
+    #overlay .blink { animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #objective { top: 60px; left: 32px; font-size: 15px; opacity: .85; max-width: 40vw; }
+    #objective.new { animation: objnew 1.2s ease-out; }
+    @keyframes objnew { 0% { color: #fff; opacity: 0; transform: translateX(-12px); } 30% { opacity: 1; color: #ffe08a; } 100% { transform: none; } }
+    #caption { position: fixed; top: 3.2vh; left: 6vw; font-size: 18px; letter-spacing: 4px; color: #e8dcc0; opacity: 0; transition: opacity .8s; text-shadow: 0 0 6px rgba(255,180,90,.35); pointer-events: none; }
+    body.film #subtitle { bottom: 3.5vh; }
+    #subtitle { bottom: 12vh; left: 50%; transform: translateX(-50%); font-size: 19px; text-align: center; max-width: 70vw;
+      background: rgba(0,0,0,.55); padding: 6px 14px; opacity: 0; transition: opacity .4s; letter-spacing: 1px; }
+    #prompt { top: 58%; left: 50%; transform: translateX(-50%); font-size: 15px; opacity: 0; transition: opacity .15s; }
+
+    #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(140,0,0,.85) 100%); }
+    #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+    #cine { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s;
+      display: flex; align-items: center; justify-content: center; }
+    #cine-text { font-size: 22px; max-width: 760px; line-height: 1.7; padding: 0 32px; white-space: pre-wrap; letter-spacing: 2px; }
+    #cine-text.title { font-size: 64px; letter-spacing: 16px; }
+    #skip { position: absolute; bottom: 24px; right: 32px; font-size: 13px; opacity: .4; }
+
+    #cctv { inset: 0; display: none; font-size: 22px; }
+    #cctv .tl { position: absolute; top: 28px; left: 36px; }
+    #cctv .tr { position: absolute; top: 28px; right: 36px; }
+    #cctv .tr::before { content: '●'; color: #ff2a2a; margin-right: 8px; animation: blink 1.2s steps(2) infinite; }
+    #cctv .bl { position: absolute; bottom: 28px; left: 36px; }
+
+    /* ===== INVENTÁRIO ===== */
+    #inv { position: fixed; inset: 0; display: none; flex-direction: column; justify-content: center; align-items: center; gap: 18px;
+      background: radial-gradient(ellipse at center, rgba(10,8,6,.82) 0%, rgba(0,0,0,.95) 100%); }
+    #inv .head { width: min(980px, 92vw); display: flex; justify-content: space-between; font-size: 20px; letter-spacing: 6px; color: #d8d8d8;
+      border-bottom: 1px solid #444; padding-bottom: 8px; text-shadow: 2px 0 0 rgba(255,0,60,.35), -2px 0 0 rgba(0,180,255,.35); }
+    #inv .head span { opacity: .5; font-size: 14px; letter-spacing: 3px; }
+    #inv .body { width: min(980px, 92vw); display: flex; gap: 34px; }
+    #inv-grid { display: grid; grid-template-columns: repeat(4, 96px); grid-auto-rows: 96px; gap: 10px; flex: none; }
+    #inv-grid .slot { position: relative; border: 1px solid #3a3a3a; background: #0c0c0c; cursor: pointer; }
+    #inv-grid .slot.empty { opacity: .3; cursor: default; }
+    #inv-grid .slot img { width: 100%; height: 100%; image-rendering: pixelated; display: block; filter: contrast(1.1) saturate(.8); }
+    #inv-grid .slot span { position: absolute; right: 4px; bottom: 2px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #000; }
+    #inv-grid .slot.sel { outline: 2px solid #e8e8e8; outline-offset: 2px; animation: selblink 1s steps(2) infinite; }
+    @keyframes selblink { 50% { outline-color: #888; } }
+    #inv-info { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    #inv-photo { width: 220px; height: 220px; image-rendering: pixelated; border: 6px solid #e6e1d4; border-bottom-width: 26px;
+      transform: rotate(-2deg); box-shadow: 0 8px 30px rgba(0,0,0,.8); filter: contrast(1.15) sepia(.15); }
+    #inv-name { font-size: 22px; letter-spacing: 3px; color: #f0f0f0; margin-top: 8px; }
+    #inv-desc { font-size: 15px; line-height: 1.6; color: #b9b9b9; white-space: pre-wrap; }
+    #inv-act { font-size: 16px; color: #ffd54a; letter-spacing: 2px; }
+    #inv-act.off { color: #666; }
+    #inv .foot { width: min(980px, 92vw); font-size: 12px; opacity: .5; letter-spacing: 2px; text-align: right; }
+
+    /* ===== LEITOR DE BILHETES ===== */
+    #reader { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; gap: 4vw; background: rgba(0,0,0,.86); }
+    #reader-page { height: min(86vh, 760px); transform: rotate(-1.4deg); box-shadow: 0 14px 50px rgba(0,0,0,.9);
+      filter: contrast(1.08) brightness(.92); }
+    #reader .side { width: min(400px, 36vw); max-height: 86vh; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+    #reader-title { font-size: 13px; letter-spacing: 4px; opacity: .55; }
+    #reader-text { font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.6; color: #e4e0d6; white-space: pre-wrap; }
+    #reader-davi { font-size: 14px; line-height: 1.55; color: #9fc4ff; border-left: 2px solid #4b6ea8; padding-left: 12px; font-style: italic; }
+    #reader-davi::before { content: 'DAVI'; display: block; font-style: normal; font-size: 11px; letter-spacing: 3px; opacity: .7; margin-bottom: 4px; }
+    #reader-foot { font-size: 12px; opacity: .45; letter-spacing: 2px; }
+
+    #end { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; cursor: pointer; }
+    #end h1 { font-size: 48px; letter-spacing: 10px; margin: 0; font-weight: normal; }
+    #end p { opacity: .7; margin: 0; }
+
+    /* ===== MENUS (OSD de videocassete) ===== */
+    #menu .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; color: #f4f4f4; text-shadow: 2px 0 0 rgba(255,0,60,.35), -2px 0 0 rgba(0,180,255,.35); letter-spacing: 3px; }
+    #menu .screen.on { display: flex; }
+    #menu .blue { background: #0b1fa6; }
+    #menu .dim { background: rgba(0,0,0,.62); }
+    #menu .shade { background: linear-gradient(90deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.1) 100%); align-items: flex-start; padding-left: 9vw; text-align: left; }
+    #menu .osd { position: absolute; font-size: 24px; }
+    #menu .osd.tl { top: 28px; left: 36px; } #menu .osd.tr { top: 28px; right: 36px; } #menu .osd.bl { bottom: 28px; left: 36px; } #menu .osd.br { bottom: 28px; right: 36px; }
+    #menu .title { font-size: 92px; letter-spacing: 22px; margin: 0; line-height: 1; animation: jitter 4s infinite steps(1); }
+    #menu .title.small { font-size: 46px; letter-spacing: 12px; }
+    #menu .subtitle { font-size: 18px; letter-spacing: 6px; opacity: .75; margin: 14px 0 46px; }
+    @keyframes jitter { 0%,100% { transform: none; } 92% { transform: translateX(3px); } 93% { transform: translateX(-5px) skewX(4deg); opacity: .8; } 94% { transform: none; } }
+    #menu ul.items { list-style: none; padding: 0; margin: 0; }
+    #menu ul.items li { font-size: 26px; padding: 6px 18px; margin: 4px 0; cursor: pointer; }
+    #menu ul.items li::before { content: '  '; white-space: pre; }
+    #menu ul.items li.sel { background: #f4f4f4; color: #0b1fa6; text-shadow: none; }
+    #menu ul.items li.sel::before { content: '▶ '; }
+    #menu .boot-box { max-width: 720px; font-size: 22px; line-height: 1.8; }
+    #menu .boot-box h2 { font-size: 40px; letter-spacing: 12px; font-weight: normal; margin: 0 0 24px; }
+    #menu .blink { animation: blink 1s steps(2) infinite; }
+    #menu .small { font-size: 15px; opacity: .7; letter-spacing: 1px; }
+    #menu .calib-row { display: flex; gap: 40px; margin: 30px 0; }
+    #menu .calib-sym { width: 110px; height: 110px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    #menu input[type=range] { width: 320px; accent-color: #f4f4f4; }
+    #menu .opts { display: grid; grid-template-columns: 260px 320px 80px; gap: 14px 18px; align-items: center; font-size: 19px; margin-bottom: 30px; text-align: left; }
+    #menu .opts output { text-align: right; }
+    #menu .credits { font-size: 18px; line-height: 2; max-width: 760px; letter-spacing: 2px; }
+    #rewind { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; font-size: 54px; letter-spacing: 12px;
+      background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 2px, transparent 2px 7px), #000; color: #fff; z-index: 10; }
+    #phone-sms { top: 150px; right: 32px; max-width: 300px; font-size: 15px; background: rgba(10,20,10,.75); border-left: 3px solid #7cff9a;
+      padding: 8px 12px; opacity: 0; transition: opacity .4s; letter-spacing: 1px; }
+    #battery { bottom: 100px; right: 32px; font-size: 15px; opacity: .85; }
+    #battery.low { color: #ff5050; animation: blink 1s steps(2) infinite; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="vhs" class="hud">PLAY ▶</div>
+  <div id="timecode" class="hud">00:00:00:00</div>
+  <div id="ammo" class="hud">8 / 24</div>
+  <div id="status" class="hud"></div>
+  <div id="toast" class="hud"></div>
+  <div id="hint" class="hud">
+    LMB atirar · RMB mirar · R recarregar<br />
+    F celular · T lanterna · Q / rodinha trocar câmera · 1-7<br />
+    E interagir · TAB inventário · ESPAÇO câmera c/ movimento<br />
+    WASD andar · SHIFT correr · ESC pausa
+  </div>
+  <div id="objective" class="hud"></div>
+  <div id="subtitle" class="hud"></div>
+  <div id="caption"></div>
+  <div id="prompt" class="hud"></div>
+  <div id="crosshair" class="hud"></div>
+  <div id="hitmarker" class="hud"></div>
+
+  <div id="damage" class="hud"></div>
+  <div id="cctv" class="hud">
+    <div class="tl" id="cctv-name">CAM 01</div>
+    <div class="tr">REC</div>
+    <div class="bl" id="cctv-date"></div>
+  </div>
+  <div id="inv">
+    <div class="head">INVENTÁRIO <span>BOLSO DO DAVI · 31/10/1998</span></div>
+    <div class="body">
+      <div id="inv-grid"></div>
+      <div id="inv-info"><img id="inv-photo" alt=""><div id="inv-name"></div><div id="inv-desc"></div><div id="inv-act"></div></div>
+    </div>
+    <div class="foot">WASD / SETAS escolher · E inspecionar / usar · TAB fechar</div>
+  </div>
+  <div id="reader">
+    <img id="reader-page" alt="">
+    <div class="side"><div id="reader-title"></div><div id="reader-text"></div><div id="reader-davi"></div><div id="reader-foot"></div></div>
+  </div>
+  <div id="cine"><div id="cine-text"></div><div id="skip" class="hud">ENTER pula</div></div>
+  <div id="fade"></div>
+  <div id="end" class="hud" style="pointer-events:auto"><h1></h1><p></p></div>
+
+  <div id="overlay" style="display:none"></div>
+
+  <div id="menu">
+    <div id="m-boot" class="screen blue">
+      <div class="osd tl">PLAY ▶</div>
+      <div class="osd br">SP</div>
+      <div class="boot-box">
+        <h2>AVISO</h2>
+        <p>Esta fita contém imagens perturbadoras, luzes piscando,<br />sons altos e sustos.</p>
+        <p>Use fone de ouvido. Apague a luz.</p>
+        <p class="blink">PRESSIONE QUALQUER TECLA</p>
+      </div>
+    </div>
+
+    <div id="m-calib" class="screen blue">
+      <div class="osd tl">AJUSTE DE IMAGEM</div>
+      <p style="font-size:24px">AJUSTE O BRILHO</p>
+      <div class="calib-row"><div class="calib-sym"></div><div class="calib-sym"></div><div class="calib-sym"></div></div>
+      <p class="small">O símbolo da esquerda deve ficar quase invisível.<br />O do meio, só um pouco visível.</p>
+      <input type="range" id="calib-range" min="0.7" max="1.6" step="0.02" />
+      <ul class="items" style="margin-top:28px"><li data-act="calib-ok">OK</li></ul>
+    </div>
+
+    <div id="m-main" class="screen shade">
+      <div class="osd tl">PLAY ▶</div>
+      <div class="osd tr" id="m-counter">SP 0:00:00</div>
+      <div class="osd bl">CH 03</div>
+      <div class="title">FITA 03</div>
+      <div class="subtitle">CAPÍTULO 1 · A CASA DO TIO</div>
+      <ul class="items">
+        <li data-act="continue">CONTINUAR</li>
+        <li data-act="new">NOVA FITA</li>
+        <li data-act="cap2">CAPÍTULO 2 · VÍDEO CENTRAL</li>
+        <li data-act="options">OPÇÕES</li>
+        <li data-act="credits">CRÉDITOS</li>
+      </ul>
+    </div>
+
+    <div id="m-pause" class="screen dim">
+      <div class="osd tl">PAUSE ‖</div>
+      <ul class="items">
+        <li data-act="resume">CONTINUAR</li>
+        <li data-act="options">OPÇÕES</li>
+        <li data-act="quit">VOLTAR AO MENU</li>
+      </ul>
+    </div>
+
+    <div id="m-resume" class="screen dim">
+      <div class="osd tl">◀◀ REW</div>
+      <div class="title small">SINAL RECUPERADO</div>
+      <div class="subtitle">a fita voltou até o último checkpoint</div>
+      <ul class="items">
+        <li data-act="continue">CONTINUAR</li>
+        <li data-act="quit">MENU</li>
+      </ul>
+    </div>
+
+    <div id="m-options" class="screen dim">
+      <div class="osd tl">MENU ▸ OPÇÕES</div>
+      <div class="opts">
+        <label>SENSIBILIDADE</label><input type="range" data-opt="sensitivity" min="0.3" max="3" step="0.05" /><output></output>
+        <label>VOLUME</label><input type="range" data-opt="volume" min="0" max="1" step="0.01" /><output></output>
+        <label>AMBIÊNCIA</label><input type="range" data-opt="ambience" min="0" max="1" step="0.01" /><output></output>
+        <label>BRILHO</label><input type="range" data-opt="brightness" min="0.7" max="1.6" step="0.02" /><output></output>
+        <label>CAMPO DE VISÃO</label><input type="range" data-opt="fov" min="60" max="95" step="1" /><output></output>
+        <label>EFEITO DE FITA</label><input type="range" data-opt="vhs" min="0" max="1" step="0.05" /><output></output>
+        <label>ESTILO PS1</label><input type="checkbox" data-opt="ps1" /><output></output>
+      </div>
+      <ul class="items"><li data-act="back">VOLTAR</li></ul>
+    </div>
+
+    <div id="m-credits" class="screen dim">
+      <div class="osd tl">MENU ▸ CRÉDITOS</div>
+      <div class="credits">
+        FITA 03 · CAPÍTULO 1<br /><br />
+        PERSONAGEM PRINCIPAL<br />modelado por você<br /><br />
+        CÓDIGO, CENÁRIO, SONS E TEXTURAS<br />gerados para este projeto<br /><br />
+        INSPIRADO EM<br />Local 58 · Gemini Home Entertainment · The Mandela Catalogue<br />
+        Five Nights at Freddy's · Outlast · Alien: Isolation · P.T.<br /><br />
+        <span class="small">nenhuma fita foi queimada na produção deste jogo</span>
+      </div>
+      <ul class="items" style="margin-top:30px"><li data-act="back">VOLTAR</li></ul>
+    </div>
+  </div>
+  <div id="rewind">◀◀ REBOBINANDO</div>
+  <div id="phone-sms" class="hud"></div>
+  <div id="battery" class="hud"></div>
+
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
